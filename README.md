@@ -16,18 +16,21 @@ URLSession or AsyncHTTPClient; both expose the same operations and response type
 
 ## Install
 
-Use Swift 6 or newer for the examples below. The package declares support for
-macOS 13+, iOS 16+, tvOS 16+, and watchOS 9+; transport availability also depends on
-your platform.
+Use Swift 6.1 or newer for the examples below (package traits require Swift 6.1+).
+The package declares support for macOS 13+, iOS 16+, tvOS 16+, and watchOS 9+;
+transport availability also depends on your platform.
 
 Add the package in Xcode using
 `https://github.com/atacan/AssemblyAIDictationAPI.git`, or add these dependencies to
-your `Package.swift`. The example tracks `main`. Add OpenAPIRuntime directly when
-constructing streaming bodies in your code.
+your `Package.swift`. The example tracks `main`. By default, only the `URLSession`
+trait is enabled so Apple apps do not resolve or compile SwiftNIO. Add OpenAPIRuntime
+directly when constructing streaming bodies in your code.
 
 ```swift
 // In Package(...):
 dependencies: [
+    // Default trait enables URLSession only (no SwiftNIO).
+    // For AsyncHTTPClient, add: traits: ["AsyncHTTPClient"] (or [.defaults, "AsyncHTTPClient"]).
     .package(
         url: "https://github.com/atacan/AssemblyAIDictationAPI.git",
         branch: "main"
@@ -43,7 +46,6 @@ targets: [
         dependencies: [
             .product(name: "AssemblyAIDictationAPI", package: "AssemblyAIDictationAPI"),
             .product(name: "AssemblyAIDictationAPITypes", package: "AssemblyAIDictationAPI"),
-            .product(name: "AssemblyAIDictationAPIURLSession", package: "AssemblyAIDictationAPI"),
             .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
         ]
     ),
@@ -52,10 +54,15 @@ targets: [
 
 | Product | Use it for |
 | --- | --- |
-| `AssemblyAIDictationAPI` | Shared `Client` and authentication |
+| `AssemblyAIDictationAPI` | Shared `Client`, authentication, and trait-gated transport factories |
 | `AssemblyAIDictationAPITypes` | `Operations`, response models, `Servers`, and `APIProtocol` |
-| `AssemblyAIDictationAPIURLSession` | `Client.urlSession(...)` |
-| `AssemblyAIDictationAPIAsyncHTTPClient` | `Client.asyncHTTPClient(...)` |
+
+| Trait | Default | Use it for |
+| --- | --- | --- |
+| `URLSession` | Yes | `Client.urlSession(...)` via `swift-openapi-urlsession` (no SwiftNIO dependency) |
+| `AsyncHTTPClient` | No | `Client.asyncHTTPClient(...)` via `swift-openapi-async-http-client` (SwiftNIO) |
+
+Pass `traits: []` for a custom `ClientTransport` with zero transport dependencies.
 
 ## Create a client
 
@@ -67,7 +74,6 @@ such as an async function or a command-line app's `main()`.
 import Foundation
 import AssemblyAIDictationAPI
 import AssemblyAIDictationAPITypes
-import AssemblyAIDictationAPIURLSession
 import OpenAPIRuntime
 
 enum ExampleError: Error {
@@ -97,11 +103,12 @@ Choose the server that matches your data residency requirements:
 | `Servers.Server2.url()` | `https://dictation.us.assemblyai.com` (US) |
 | `Servers.Server3.url()` | `https://dictation.eu.assemblyai.com` (EU) |
 
-For AsyncHTTPClient, replace the URLSession product in your target dependencies
-with `AssemblyAIDictationAPIAsyncHTTPClient`, then use:
+For AsyncHTTPClient, enable the `AsyncHTTPClient` trait in your `Package.swift`
+(`.package(..., traits: ["AsyncHTTPClient"])` or `traits: [.defaults, "AsyncHTTPClient"]`),
+then use:
 
 ```swift
-import AssemblyAIDictationAPIAsyncHTTPClient
+import AssemblyAIDictationAPI
 
 let httpClient = Client.asyncHTTPClient(
     serverURL: try Servers.Server1.url(),
