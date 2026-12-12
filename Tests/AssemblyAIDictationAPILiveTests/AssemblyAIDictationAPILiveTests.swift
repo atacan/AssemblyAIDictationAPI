@@ -1,7 +1,6 @@
+#if URLSession || AsyncHTTPClient
 import AssemblyAIDictationAPI
-import AssemblyAIDictationAPIAsyncHTTPClient
 import AssemblyAIDictationAPITypes
-import AssemblyAIDictationAPIURLSession
 import Foundation
 import Testing
 
@@ -149,16 +148,35 @@ struct AssemblyAIDictationAPILiveTests {
 }
 
 enum LiveTransport: String, CaseIterable, Sendable {
+    #if URLSession
     case urlSession
+    #endif
+    #if AsyncHTTPClient
     case asyncHTTPClient
+    #endif
+
+    static var allCases: [LiveTransport] {
+        var cases: [LiveTransport] = []
+        #if URLSession
+        cases.append(.urlSession)
+        #endif
+        #if AsyncHTTPClient
+        cases.append(.asyncHTTPClient)
+        #endif
+        return cases
+    }
 
     func makeClient(authentication: Authentication = .none) throws -> Client {
         let serverURL = try Servers.Server1.url()
         switch self {
+        #if URLSession
         case .urlSession:
             return .urlSession(serverURL: serverURL, authentication: authentication)
+        #endif
+        #if AsyncHTTPClient
         case .asyncHTTPClient:
             return .asyncHTTPClient(serverURL: serverURL, authentication: authentication)
+        #endif
         }
     }
 }
@@ -179,3 +197,4 @@ private enum LiveTestError: Error, CustomStringConvertible {
         }
     }
 }
+#endif
